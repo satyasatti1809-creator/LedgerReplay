@@ -31,7 +31,8 @@ jobs:
       - run: docker compose up --build -d
       - name: Check broker, cache and API
         run: |
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 4 http://localhost:8080/api/overview
+          # Docker can accept and reset connections before Tomcat starts serving.
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 4 --max-time 5 http://127.0.0.1:8080/api/overview
           python3 smoke.py
       - if: failure()
         run: docker compose logs --tail 60
