@@ -1,5 +1,6 @@
 package dev.ledger;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,20 +31,34 @@ class Relay {
   }
 
   // A crash after the broker ack may repeat a message. The receipt key deduplicates it.
-  @Scheduled(fixedDelay = 500)
+  @Scheduled(fixedDelay = 50)
   @Transactional(rollbackFor = Exception.class)
   public void publish() throws Exception {
-    for (var row : db.queryForList(
+    var rows = db.queryForList(
       """
-      select * from outbox where sent_at is null order by seq limit 100 for update skip locked
+      select * from outbox where sent_at is null order by seq limit 500 for update skip locked
       """
-    )) {
-      String id = row.get("transfer_id").toString();
-      kafka
-        .send(TOPIC, id, row.get("seq") + ":" + id + ":" + row.get("state"))
-        .get(16, TimeUnit.SECONDS);
-      db.update("update outbox set sent_at=now() where seq=?", row.get("seq"));
-    }
+    );
+    if (rows.isEmpty()) return;
+    var acknowledgments = rows
+      .stream()
+      .map(row -> {
+        String id = row.get("transfer_id").toString();
+        return kafka.send(
+          TOPIC,
+          id,
+          row.get("seq") + ":" + id + ":" + row.get("state")
+        );
+      })
+      .toArray(CompletableFuture<?>[]::new);
+    // Keep the whole selection eligible for retry if any one send fails.
+    CompletableFuture.allOf(acknowledgments).get(16, TimeUnit.SECONDS);
+    db.batchUpdate(
+      "update outbox set sent_at=now() where seq=?",
+      rows,
+      500,
+      (statement, row) -> statement.setLong(1, (Long) row.get("seq"))
+    );
   }
 
   @KafkaListener(topics = TOPIC)

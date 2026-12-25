@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS outbox (
   sent_at timestamptz,
   UNIQUE(transfer_id,state)
 );
+CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(seq) WHERE sent_at IS NULL;
 CREATE TABLE IF NOT EXISTS receipts (
   seq bigint PRIMARY KEY,
   received_at timestamptz NOT NULL DEFAULT now()
