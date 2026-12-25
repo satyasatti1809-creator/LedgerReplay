@@ -1,0 +1,64 @@
+{
+  "commit": "2401e01578ccbe994a380526b61344c13ed5c868",
+  "run": "51840749495",
+  "cpu_count": 4,
+  "platform": "Linux",
+  "seconds": 30,
+  "redis_hits": 751,
+  "redis_misses": 13501,
+  "drain_check_seconds": 0.127,
+  "sql": {
+    "posted": 13501,
+    "entries": 27002,
+    "outbox": 13501,
+    "receipts": 13501,
+    "mismatches": 0,
+    "refund_entries": 2
+  },
+  "k6": {
+    "posted": {
+      "count": 13501,
+      "rate": 449.9658830724892
+    },
+    "replayed": {
+      "count": 751,
+      "rate": 25.029581378226755
+    },
+    "write_latency": {
+      "med": 2.828917,
+      "max": 38.486426,
+      "p(90)": 7.853736,
+      "p(95)": 10.587454,
+      "avg": 4.080988150137047,
+      "min": 1.683201
+    },
+    "replay_latency": {
+      "med": 0.96821,
+      "max": 11.713276,
+      "p(90)": 3.450588,
+      "p(95)": 4.456773,
+      "avg": 1.5839824380825587,
+      "min": 0.485467
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 14252,
+      "rate": 0
+    },
+    "dropped_iterations": {
+      "count": 0,
+      "rate": 0
+    },
+    "checks": {
+      "rate": 1,
+      "passes": 14252,
+      "fails": 0
+    },
+    "http_reqs": {
+      "count": 14252,
+      "rate": 474.995464450716
+    }
+  },
+  "integrity_ok": true,
+  "k6_exit": 0
+}

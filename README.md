@@ -2,6 +2,8 @@
 
 A payment simulator for the awkward case where a refund arrives **before** its charge. Send events out of order, repeat a request and inspect the accounting entries that actually changed.
 
+**Full-stack benchmark** · About 450 new charges/s alongside 25 cached retries/s, with **10.59 ms p95** for charge writes. All 13,501 measured charges reached the Kafka consumer. [GitHub Actions run](https://github.com/satyasatti1809-creator/LedgerReplay/actions/runs/51840749495) · [Raw measurements](bench/results/51840749495.json)
+
 ![LedgerReplay payment history with a pending refund](dashboard.png)
 
 ## Try the failure case
@@ -48,7 +50,28 @@ Run `mvn test` with Java 17 and Maven 3.9 against a disposable PostgreSQL databa
 | 48 concurrent requests for a charge and its refund | Two original operations and four accounting entries |
 | Outbox publication and redelivery through embedded Kafka | One receipt after redelivery |
 
-### Load test
+### Full-stack load test on GitHub Actions
+
+The [benchmark workflow](.github/workflows/benchmark.yml) runs k6, Spring Boot, PostgreSQL, Redis and a single Kafka broker on one Linux runner with four logical CPUs. The job uses a fresh database, primes a settled refund, warms up for 10 seconds and waits for delivery to catch up. Two independent scenarios then run concurrently for 30 seconds.
+
+| Measurement | [Run 51840749495](https://github.com/satyasatti1809-creator/LedgerReplay/actions/runs/51840749495) |
+| --- | ---: |
+| Fresh charges | 13,501 at 449.97/s |
+| Charge HTTP latency, median / p95 | 2.83 / 10.59 ms |
+| Cached refund retries | 751 at 25.03/s |
+| Retry HTTP latency, median / p95 | 0.97 / 4.46 ms |
+| Redis hits / misses | 751 / 13,501 |
+| Ledger entries for new charges | 27,002 |
+| Outbox records / unique Kafka receipts for charges | 13,501 / 13,501 |
+| Reconciliation mismatches / dropped iterations / HTTP errors | 0 / 0 / 0 |
+
+The application commits the ledger entries and outbox record before responding. Kafka delivery happens asynchronously. The publisher now sends a batch before waiting for acknowledgments and records delivery in a JDBC batch. The post-load check confirmed complete delivery in 0.127 seconds, including the time to query the database. That check does not measure individual message latency.
+
+Each retry targets the same settled refund. The test checks that it retains exactly two ledger entries. Redis counters are measured as deltas after warm-up. The [verification script](bench/full_stack.py) compares posted charges, ledger entries, outbox records, receipts and cache statistics. The [k6 script](bench/full-stack.js) measures write and replay latencies separately. A single run describes this workload on this runner. It does not establish sustained capacity or AWS performance.
+
+To reproduce, choose **Actions → Full stack benchmark → Run workflow** on the main branch. Download the full-stack-results artifact for both JSON files. The workflow removes the disposable stack and its volumes after the run.
+
+### Earlier local API-only load test
 
 Install k6 and run `k6 run -e RATE=450 -e DURATION=30s -e VUS=100 bench/write.js`. Use `-e PORT=18081` to target another loopback port. Each iteration submits a unique 100-cent charge and checks its state. The test writes persistent rows, so use a disposable database.
 
