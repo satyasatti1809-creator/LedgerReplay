@@ -1,0 +1,67 @@
+{
+  "commit": "a44a324d7a727cafff4d948aa7c2d717a1197f04",
+  "run": "51869204724",
+  "cpu_count": 4,
+  "platform": "Linux",
+  "seconds": 120,
+  "cached_keys": 64,
+  "redis_hits": 3000,
+  "redis_misses": 54001,
+  "drain_check_seconds": 0.098,
+  "sql": {
+    "posted": 54001,
+    "entries": 108002,
+    "outbox": 54001,
+    "receipts": 54001,
+    "mismatches": 0,
+    "refund_entries": 128,
+    "merchant_cents": 5400100,
+    "projection_errors": 0
+  },
+  "k6": {
+    "posted": {
+      "count": 54001,
+      "rate": 450.0022858238645
+    },
+    "replayed": {
+      "count": 3000,
+      "rate": 24.999664033473334
+    },
+    "write_latency": {
+      "avg": 1.1793199910742345,
+      "min": 0.728171,
+      "med": 1.111473,
+      "max": 25.666479,
+      "p(90)": 1.312597,
+      "p(95)": 1.537466
+    },
+    "replay_latency": {
+      "avg": 0.45512608966666723,
+      "min": 0.245751,
+      "med": 0.370464,
+      "max": 6.034924,
+      "p(90)": 0.5803687,
+      "p(95)": 0.8451533999999988
+    },
+    "http_req_failed": {
+      "rate": 0,
+      "passes": 0,
+      "fails": 57001
+    },
+    "dropped_iterations": {
+      "count": 0,
+      "rate": 0
+    },
+    "checks": {
+      "fails": 0,
+      "rate": 1,
+      "passes": 57001
+    },
+    "http_reqs": {
+      "count": 57001,
+      "rate": 475.0019498573379
+    }
+  },
+  "integrity_ok": true,
+  "k6_exit": 0
+}
