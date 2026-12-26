@@ -156,6 +156,25 @@ code {
   font-weight: 600;
   background: #edf0f2;
 }
+.stream {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: center;
+  padding: 14px 20px;
+  font-size: 14px;
+  background: #e1efe7;
+  color: #254c42;
+  border-radius: 10px;
+  margin: 14px 0;
+}
+.stream strong {
+  margin-right: auto;
+}
+.stream b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
 .box .pending {
   background: #fff1c8;
   color: #85510a;

@@ -61,6 +61,34 @@ class StreamTest {
     relay.consume(seq + ":" + id + ":posted");
     assertThat(
       db.queryForObject(
+        "select delta_cents from merchant_activity where transfer_id=?",
+        Long.class,
+        id
+      )
+    ).isEqualTo(100L);
+    ledger.receive(new Ledger.Payment("r" + id, 100, id));
+    await()
+      .atMost(Duration.ofSeconds(30))
+      .untilAsserted(() -> {
+        assertThat(
+          db.queryForObject(
+            "select count(*) from merchant_activity where transfer_id in (?,?)",
+            Integer.class,
+            id,
+            "r" + id
+          )
+        ).isEqualTo(2);
+        assertThat(
+          db.queryForObject(
+            "select sum(delta_cents) from merchant_activity where transfer_id in (?,?)",
+            Long.class,
+            id,
+            "r" + id
+          )
+        ).isZero();
+      });
+    assertThat(
+      db.queryForObject(
         "select count(*) from receipts where seq=?",
         Integer.class,
         seq

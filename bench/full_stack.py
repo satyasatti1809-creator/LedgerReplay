@@ -55,11 +55,12 @@ def main():
     if int(sql("SELECT count(*) FROM transfers")):
         raise RuntimeError("Use a fresh, disposable database for this benchmark")
     # Pending refunds are held in PostgreSQL. Only the settled result can be cached.
-    refund = dict(id="cache-refund", refundOf="cache-charge", cents=200)
-    assert post(**refund)["state"] == "pending"
-    assert post(id="cache-charge", cents=200)["state"] == "reversed"
-    assert post(**refund)["replay"]
-    assert post(**refund)["replay"]
+    for i in range(64):
+        refund = dict(id=f"cache-refund-{i}", refundOf=f"cache-charge-{i}", cents=200)
+        assert post(**refund)["state"] == "pending"
+        assert post(id=refund["refundOf"], cents=200)["state"] == "reversed"
+        assert post(**refund)["replay"]
+        assert post(**refund)["replay"]
     subprocess.run(
         [
             "k6",
@@ -91,7 +92,10 @@ def main():
           'outbox', (SELECT count(*) FROM outbox WHERE transfer_id LIKE 'measured-%'),
           'receipts', (SELECT count(*) FROM receipts JOIN outbox USING(seq) WHERE transfer_id LIKE 'measured-%'),
           'mismatches', (SELECT count(*) FROM mismatches),
-          'refund_entries', (SELECT count(*) FROM entries WHERE transfer_id='cache-refund')
+          'refund_entries', (SELECT count(*) FROM entries WHERE transfer_id LIKE 'cache-refund-%'),
+          'merchant_cents', (SELECT sum(delta_cents) FROM merchant_activity WHERE transfer_id LIKE 'measured-%'),
+          'projection_errors', (SELECT count(*) FROM entries e LEFT JOIN merchant_activity m USING(transfer_id)
+                                 WHERE e.account='merchant' AND e.cents IS DISTINCT FROM m.delta_cents)
         )""")
     )
     hits = after["keyspace_hits"] - before["keyspace_hits"]
@@ -102,7 +106,9 @@ def main():
         n == counts["posted"] == counts["outbox"] == counts["receipts"]
         and counts["entries"] == 2 * n
         and counts["mismatches"] == 0
-        and counts["refund_entries"] == 2
+        and counts["refund_entries"] == 128
+        and counts["merchant_cents"] == n * 100
+        and counts["projection_errors"] == 0
         and hits == repeat
         and misses == n
     )
@@ -111,7 +117,8 @@ def main():
         run=os.getenv("GITHUB_RUN_ID"),
         cpu_count=os.cpu_count(),
         platform=platform.system(),
-        seconds=30,
+        seconds=120,
+        cached_keys=64,
         redis_hits=hits,
         redis_misses=misses,
         drain_check_seconds=elapsed,

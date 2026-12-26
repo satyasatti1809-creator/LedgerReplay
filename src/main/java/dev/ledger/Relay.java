@@ -63,10 +63,25 @@ class Relay {
 
   @KafkaListener(topics = TOPIC)
   public void consume(String message) {
-    long seq = Long.parseLong(message.split(":", 2)[0]);
+    String[] parts = message.split(":", 3);
+    long seq = Long.parseLong(parts[0]);
+    // A replay cannot advance the projection twice. Recording delivery and
+    // applying the delta share one SQL statement and therefore one commit.
     db.update(
-      "insert into receipts(seq) values (?) on conflict do nothing",
-      seq
+      """
+      WITH accepted AS (
+        INSERT INTO receipts(seq)
+        SELECT seq FROM outbox WHERE seq=? AND transfer_id=? AND state=?
+        ON CONFLICT DO NOTHING RETURNING seq
+      )
+      INSERT INTO merchant_activity(transfer_id,seq,delta_cents)
+      SELECT o.transfer_id,o.seq,e.cents FROM accepted a JOIN outbox o USING(seq)
+      JOIN entries e ON e.transfer_id=o.transfer_id AND e.account='merchant'
+      WHERE o.state='posted'
+      """,
+      seq,
+      parts[1],
+      parts[2]
     );
   }
 }

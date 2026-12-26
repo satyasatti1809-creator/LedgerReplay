@@ -24,6 +24,8 @@ type Overview = {
     pending: number;
     merchant: number;
     delivered: number;
+    projected: number;
+    backlog: number;
   };
   errors: number;
   transfers: Transfer[];
@@ -59,7 +61,6 @@ function App() {
       "Start a replay to inspect how the ledger handles an early refund.",
     );
   const [busy, setBusy] = useState(false),
-    [pending, setPending] = useState(""),
     [amount, setAmount] = useState("120.00");
   const [error, setError] = useState("");
   const refresh = async (id?: string) => {
@@ -96,7 +97,6 @@ function App() {
       body = { id: "ref_" + key, cents: last.cents, refundOf: last.id };
     try {
       const result = await api("transfers", body);
-      setPending(result.state === "pending" ? body.id : "");
       setMessage(
         result.replay
           ? "Duplicate recognized. No new entries."
@@ -106,7 +106,7 @@ function App() {
               ? "Charge posted and reversed. The refund settled exactly once."
               : "Recorded " + result.id + " as " + result.state + ".",
       );
-      await refresh(mode === "settle" ? pending || last?.id : body.id);
+      await refresh(mode === "settle" ? last?.id : body.id);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -158,6 +158,18 @@ function App() {
             </div>
           ))}
         </section>
+        <div className="stream" aria-label="Kafka delivery">
+          <strong>Kafka settlement view</strong>
+          <span>
+            Merchant net <b>{usd(data?.totals.projected ?? 0)}</b>
+          </span>
+          <span>
+            Events received <b>{data?.totals.delivered ?? 0}</b>
+          </span>
+          <span>
+            Awaiting delivery <b>{data?.totals.backlog ?? 0}</b>
+          </span>
+        </div>
         <section className="box controls">
           <div className="row">
             <label>
@@ -263,10 +275,7 @@ function App() {
             )}
           </section>
         </div>
-        <footer>
-          {data?.totals.delivered ?? 0} Kafka receipts · Latest 40 operations ·
-          Refreshes every 5 seconds
-        </footer>
+        <footer>Latest 40 operations · Refreshes every 5 seconds</footer>
       </main>
     </>
   );

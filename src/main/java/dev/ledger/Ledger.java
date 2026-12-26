@@ -208,7 +208,10 @@ public class Ledger {
         """
         select count(*) as operations, count(*) filter(where state='pending') as pending,
         (select coalesce(sum(cents),0) from entries where account='merchant') as merchant,
-        (select count(*) from receipts) as delivered from transfers
+        (select count(*) from receipts) as delivered,
+        (select coalesce(sum(delta_cents),0) from merchant_activity) as projected,
+        (select count(*) from outbox o left join receipts r using(seq) where r.seq is null) as backlog
+        from transfers
         """
       ),
       "errors",

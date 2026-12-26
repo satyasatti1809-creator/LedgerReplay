@@ -26,6 +26,17 @@ CREATE TABLE IF NOT EXISTS receipts (
   seq bigint PRIMARY KEY,
   received_at timestamptz NOT NULL DEFAULT now()
 );
+-- One business fact per posted operation. Refunds have negative merchant deltas.
+CREATE TABLE IF NOT EXISTS merchant_activity (
+  transfer_id text PRIMARY KEY REFERENCES transfers(id),
+  seq bigint UNIQUE NOT NULL REFERENCES receipts(seq),
+  delta_cents bigint NOT NULL CHECK(delta_cents <> 0)
+);
+-- Upgrade existing volumes using acknowledged events only.
+INSERT INTO merchant_activity(transfer_id,seq,delta_cents)
+SELECT o.transfer_id,o.seq,e.cents FROM receipts r JOIN outbox o USING(seq)
+JOIN entries e ON e.transfer_id=o.transfer_id AND e.account='merchant'
+WHERE o.state='posted' ON CONFLICT DO NOTHING;
 CREATE OR REPLACE VIEW mismatches AS
 SELECT t.id FROM transfers t LEFT JOIN entries e ON t.id=e.transfer_id
 GROUP BY t.id

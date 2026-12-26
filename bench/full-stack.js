@@ -10,7 +10,7 @@ const replayed = new Counter("replayed");
 
 const common = {
   executor: "constant-arrival-rate",
-  duration: "30s",
+  duration: "120s",
   timeUnit: "1s",
 };
 export const options = {
@@ -35,8 +35,8 @@ export const options = {
     dropped_iterations: ["count==0"],
     checks: ["rate==1"],
     http_req_failed: ["rate==0"],
-    posted: ["count>=13499"],
-    replayed: ["count>=749"],
+    posted: ["count>=53999"],
+    replayed: ["count>=2999"],
   },
 };
 
@@ -69,7 +69,12 @@ export function charge() {
 }
 
 export function retry() {
-  const r = send({ id: "cache-refund", refundOf: "cache-charge", cents: 200 });
+  const key = exec.scenario.iterationInTest % 64;
+  const r = send({
+    id: "cache-refund-" + key,
+    refundOf: "cache-charge-" + key,
+    cents: 200,
+  });
   cached.add(r.timings.duration);
   replayed.add(
     check(r, {
